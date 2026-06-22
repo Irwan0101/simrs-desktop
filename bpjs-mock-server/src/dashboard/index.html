@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>BPJS Mock Server — Dashboard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, system-ui, sans-serif; background: #f5f5f5; color: #222; padding: 24px; }
+  h1 { font-size: 20px; margin-bottom: 4px; }
+  .sub { font-size: 12px; color: #666; margin-bottom: 20px; }
+  .badge { display: inline-block; font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 4px; }
+  .badge.OK { background: #d1fae5; color: #065f46; }
+  .badge.err { background: #fee2e2; color: #991b1b; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .card h3 { font-size: 13px; color: #555; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .card .num { font-size: 32px; font-weight: 700; }
+  .section { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 16px; }
+  .section h2 { font-size: 15px; margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; padding: 8px 6px; border-bottom: 2px solid #eee; color: #555; font-weight: 600; }
+  td { padding: 6px; border-bottom: 1px solid #f0f0f0; }
+  .actions { margin-top: 16px; display: flex; gap: 8px; }
+  button { padding: 8px 16px; border: none; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .btn-primary { background: #4f46e5; color: #fff; }
+  .btn-danger { background: #ef4444; color: #fff; }
+  .btn-outline { background: #fff; border: 1px solid #ddd; color: #555; }
+  .env-table td:first-child { font-weight: 600; color: #555; }
+  .env-table td:last-child { font-family: monospace; font-size: 11px; }
+</style>
+</head>
+<body>
+  <h1>BPJS Mock Server</h1>
+  <p class="sub">Simulasi API VClaim 2.0 & Antrean Online — AONE SIMRS Development</p>
+
+  <div class="cards" id="stats">
+    <div class="card"><h3>Total SEP</h3><div class="num" id="sepCount">0</div></div>
+    <div class="card"><h3>Total Antrean</h3><div class="num" id="antreanCount">0</div></div>
+    <div class="card"><h3>Pasien Dummy</h3><div class="num">5</div></div>
+    <div class="card"><h3>Encrypt Mode</h3><div class="num" id="encryptMode" style="font-size:14px;font-weight:600">OFF</div></div>
+  </div>
+
+  <div class="section" id="envSection">
+    <h2>Konfigurasi</h2>
+    <table class="env-table" id="envTable"></table>
+  </div>
+
+  <div class="section">
+    <h2>SEP Tergenerate</h2>
+    <table><thead><tr><th>No. SEP</th><th>No. Kartu</th><th>Poli</th><th>Diagnosa</th><th>Tanggal</th></tr></thead>
+    <tbody id="sepBody"><tr><td colspan="5" style="text-align:center;color:#999">Belum ada SEP</td></tr></tbody></table>
+  </div>
+
+  <div class="section">
+    <h2>Antrean Tergenerate</h2>
+    <table><thead><tr><th>No. Antrean</th><th>No. Kartu</th><th>Poli</th><th>Status</th><th>Estimasi</th></tr></thead>
+    <tbody id="antreanBody"><tr><td colspan="5" style="text-align:center;color:#999">Belum ada antrean</td></tr></tbody></table>
+  </div>
+
+  <div class="actions">
+    <button class="btn-primary" onclick="refresh()">Refresh Data</button>
+    <button class="btn-danger" onclick="resetAll()">Reset Semua Data</button>
+  </div>
+
+<script>
+async function refresh() {
+  const r = await fetch('/dashboard/data');
+  const d = await r.json();
+  document.getElementById('sepCount').textContent = d.sepCount;
+  document.getElementById('antreanCount').textContent = d.antreanCount;
+  document.getElementById('encryptMode').textContent = d.encryptMode ? 'ON (AES-256)' : 'OFF (JSON)';
+  document.getElementById('encryptMode').className = d.encryptMode ? 'badge err' : 'badge OK';
+
+  document.getElementById('envTable').innerHTML = Object.entries(d.config)
+    .map(([k,v]) => `<tr><td>${k}</td><td>${k.includes('KEY')||k.includes('PWD')||k.includes('SECRET') ? '••••••' : v}</td></tr>`).join('');
+
+  document.getElementById('sepBody').innerHTML = d.seps.length
+    ? d.seps.map(s => `<tr><td>${s.noSep}</td><td>${s.peserta?.noKartu || ''}</td><td>${s.poli?.nama || ''}</td><td>${s.diagnosa?.kode || ''}</td><td>${s.tglSep || ''}</td></tr>`).join('')
+    : '<tr><td colspan="5" style="text-align:center;color:#999">Belum ada SEP</td></tr>';
+
+  document.getElementById('antreanBody').innerHTML = d.antreans.length
+    ? d.antreans.map(a => `<tr><td>${a.nomorAntrean}</td><td>${a.noKartu}</td><td>${a.kodePoli}</td><td><span class="badge OK">${a.status}</span></td><td>${new Date(a.estimasiDilayani).toLocaleTimeString('id-ID')}</td></tr>`).join('')
+    : '<tr><td colspan="5" style="text-align:center;color:#999">Belum ada antrean</td></tr>';
+}
+
+async function resetAll() {
+  if (!confirm('Reset semua data SEP & Antrean?')) return;
+  await fetch('/dashboard/reset', { method: 'POST' });
+  refresh();
+}
+
+refresh();
+</script>
+</body>
+</html>

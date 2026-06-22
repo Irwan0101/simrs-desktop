@@ -1,0 +1,103 @@
+<!DOCTYPE html><html lang="id"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BPJS Bridge — Dashboard</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f0f13;color:#e4e4e7;display:flex;flex-direction:column;align-items:center;padding:40px 20px}
+h1{font-size:32px;margin-bottom:4px;background:linear-gradient(135deg,#818cf8,#38bdf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.subtitle{color:#71717a;margin-bottom:32px;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;width:100%;max-width:960px;margin-bottom:28px}
+.card{background:#1a1a23;border:1px solid #27272a;border-radius:12px;padding:20px;text-align:center}
+.card .num{font-size:32px;font-weight:700;color:#818cf8}
+.card .lbl{font-size:12px;color:#71717a;margin-top:4px}
+.log-box{background:#1a1a23;border:1px solid #27272a;border-radius:12px;width:100%;max-width:960px;padding:16px;max-height:420px;overflow-y:auto;font-family:'SF Mono','Consolas',monospace;font-size:12px;margin-bottom:28px}
+.log-box .title{font-size:14px;font-weight:600;color:#818cf8;margin-bottom:12px}
+.log-entry{padding:6px 0;border-bottom:1px solid #27272a;color:#a1a1aa}
+.log-entry:last-child{border:0}
+.log-success{color:#5eead4}
+.log-error{color:#f87171}
+.actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+button{background:#27272a;color:#e4e4e7;border:1px solid #3f3f46;border-radius:8px;padding:10px 20px;font-size:13px;cursor:pointer;transition:all .15s}
+button:hover{background:#3f3f46}
+button.danger{color:#f87171;border-color:#7f1d1d}
+button.danger:hover{background:#450a0a}
+#loading{color:#71717a;text-align:center;margin:20px 0}
+</style></head><body>
+<h1>BPJS Bridge Dashboard</h1>
+<p class="subtitle">Live monitor — Sync Logs &amp; Tenant Status</p>
+
+<div class="grid">
+<div class="card"><div class="num" id="logCount">0</div><div class="lbl">Total Sync</div></div>
+<div class="card"><div class="num" id="tenantCount">0</div><div class="lbl">Tenants</div></div>
+<div class="card"><div class="num" id="modeDisplay">-</div><div class="lbl">Mode</div></div>
+<div class="card"><div class="num" id="errorCount">0</div><div class="lbl">Errors</div></div>
+</div>
+
+<div class="log-box" id="logBox">
+<div class="title">&#9881; Recent Sync Logs</div>
+<div id="loading">Loading...</div>
+</div>
+
+<div class="actions">
+<button onclick="refresh()">&#8635; Refresh</button>
+<button onclick="testVclaim()">&#9654; Test Peserta</button>
+<button onclick="testAntrol()">&#9654; Test Jadwal</button>
+<button class="danger" onclick="clearLogs()">&#10007; Clear Logs</button>
+</div>
+
+<script>
+async function refresh() {
+  const logEl = document.getElementById('logBox').querySelector('.title');
+  logEl.innerHTML = '&#9881; Recent Sync Logs <span style="color:#71717a;font-size:11px">(refreshing...)</span>';
+  try {
+    const r = await fetch('/dashboard/data');
+    const d = await r.json();
+    document.getElementById('logCount').textContent = d.recentLogs.length;
+    document.getElementById('tenantCount').textContent = d.tenantCount;
+    document.getElementById('modeDisplay').textContent = d.mode.toUpperCase();
+    document.getElementById('errorCount').textContent = d.recentLogs.filter(l => l.status === 'error').length;
+
+    const box = document.getElementById('loading');
+    if (!d.recentLogs.length) {
+      box.innerHTML = '<span style="color:#71717a">Belum ada aktivitas BPJS</span>';
+      return;
+    }
+    box.innerHTML = d.recentLogs.map(l => {
+      const cls = l.status === 'success' ? 'log-success' : 'log-error';
+      const enc = l.encrypted ? ' [ENCRYPTED]' : '';
+      return `<div class="log-entry ${cls}"><strong>${l.method}</strong> ${l.endpoint} → ${l.status}${enc} (${l.duration||0}ms)<br><span style="color:#71717a;font-size:11px">${l.timestamp} | ${l.tenantId}</span></div>`;
+    }).join('');
+    logEl.innerHTML = '&#9881; Recent Sync Logs';
+  } catch(e) {
+    document.getElementById('loading').innerHTML = '<span style="color:#f87171">Gagal load: ' + e.message + '</span>';
+  }
+}
+
+async function testVclaim() {
+  try {
+    const r = await fetch('/api/bpjs/aone-dev/vclaim/Peserta/nokartu/0000000000001/tglSEP/20260622');
+    const d = await r.json();
+    alert('Peserta: ' + JSON.stringify(d, null, 2).slice(0, 300));
+    refresh();
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+async function testAntrol() {
+  try {
+    const r = await fetch('/api/bpjs/aone-dev/antrean/antrean/jadwal/dokter/INT/20260622');
+    const d = await r.json();
+    alert('Jadwal: ' + JSON.stringify(d, null, 2).slice(0, 300));
+    refresh();
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+async function clearLogs() {
+  await fetch('/admin/logs/clear', { method: 'POST' });
+  refresh();
+}
+
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body></html>

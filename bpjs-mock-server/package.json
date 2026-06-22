@@ -1,0 +1,16 @@
+{
+  "name": "bpjs-mock-server",
+  "version": "1.0.0",
+  "description": "Mock server untuk BPJS VClaim 2.0 & Antrean Online — development & testing internal AONE SIMRS",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "lz-string": "^1.5.0",
+    "dotenv": "^16.3.1"
+  }
+}
